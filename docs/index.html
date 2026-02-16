@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PacketRunner: Digital Resistance — Feedback</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;700&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: #0a0e0a;
+            color: #00ff96;
+            font-family: 'Fira Code', 'Consolas', monospace;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Matrix rain canvas */
+        #matrix-bg {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 0;
+            opacity: 0.15;
+        }
+
+        /* Scanline overlay */
+        body::after {
+            content: '';
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: repeating-linear-gradient(
+                transparent,
+                transparent 2px,
+                rgba(0, 0, 0, 0.15) 2px,
+                rgba(0, 0, 0, 0.15) 4px
+            );
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .container {
+            position: relative;
+            z-index: 10;
+            max-width: 700px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 1.5em;
+            color: #00ffc8;
+            text-shadow: 0 0 20px rgba(0, 255, 200, 0.5);
+            margin-bottom: 8px;
+        }
+
+        .header .subtitle {
+            color: #00ff96;
+            font-size: 0.85em;
+            opacity: 0.7;
+        }
+
+        .divider {
+            border: none;
+            border-top: 1px solid #00ff6440;
+            margin: 25px 0;
+        }
+
+        .prompt {
+            color: #666;
+            font-size: 0.75em;
+            margin-bottom: 6px;
+        }
+
+        .prompt span {
+            color: #00ffc8;
+        }
+
+        label {
+            display: block;
+            color: #00ffc8;
+            font-size: 0.9em;
+            margin-bottom: 8px;
+        }
+
+        label .required {
+            color: #ff4444;
+        }
+
+        .question-group {
+            margin-bottom: 28px;
+        }
+
+        /* Star rating */
+        .stars {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+
+        .stars input { display: none; }
+
+        .stars label {
+            font-size: 2em;
+            color: #1a3a1a;
+            cursor: pointer;
+            transition: color 0.2s, text-shadow 0.2s;
+            margin: 0;
+        }
+
+        .stars label:hover,
+        .stars label:hover ~ label,
+        .stars input:checked ~ label {
+            color: #00ffc8;
+            text-shadow: 0 0 10px rgba(0, 255, 200, 0.6);
+        }
+
+        /* Reverse order trick for CSS-only star hover */
+        .stars {
+            flex-direction: row-reverse;
+            justify-content: flex-end;
+        }
+
+        .stars label:hover ~ label,
+        .stars input:checked ~ label {
+            color: #00ffc8;
+        }
+
+        .stars label:hover,
+        .stars label:hover ~ label {
+            color: #00ffc8 !important;
+        }
+
+        /* Radio options */
+        .radio-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .radio-option {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 12px;
+            border: 1px solid #1a3a1a;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+        }
+
+        .radio-option:hover {
+            border-color: #00ff6480;
+            background: rgba(0, 255, 100, 0.05);
+        }
+
+        .radio-option input { display: none; }
+
+        .radio-option .dot {
+            width: 16px; height: 16px;
+            border: 2px solid #00ff64;
+            border-radius: 50%;
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .radio-option input:checked + .dot {
+            background: #00ffc8;
+            box-shadow: 0 0 8px rgba(0, 255, 200, 0.5);
+        }
+
+        .radio-option span:last-child {
+            color: #aaa;
+            font-size: 0.85em;
+        }
+
+        /* Checkbox group */
+        .checkbox-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .checkbox-option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            border: 1px solid #1a3a1a;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+            font-size: 0.85em;
+            color: #aaa;
+        }
+
+        .checkbox-option:hover {
+            border-color: #00ff6480;
+            background: rgba(0, 255, 100, 0.05);
+        }
+
+        .checkbox-option input { display: none; }
+
+        .checkbox-option .box {
+            width: 14px; height: 14px;
+            border: 2px solid #00ff64;
+            border-radius: 2px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+        }
+
+        .checkbox-option input:checked + .box {
+            background: #00ffc8;
+            color: #0a0e0a;
+        }
+
+        .checkbox-option input:checked + .box::after {
+            content: '\2713';
+        }
+
+        /* Textarea */
+        textarea {
+            width: 100%;
+            background: #0d120d;
+            border: 1px solid #1a3a1a;
+            border-radius: 4px;
+            color: #00ff96;
+            font-family: 'Fira Code', 'Consolas', monospace;
+            font-size: 0.85em;
+            padding: 12px;
+            resize: vertical;
+            min-height: 80px;
+            transition: border-color 0.3s;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #00ffc8;
+            box-shadow: 0 0 10px rgba(0, 255, 200, 0.15);
+        }
+
+        textarea::placeholder {
+            color: #2a4a2a;
+        }
+
+        /* Submit button */
+        .submit-btn {
+            display: block;
+            width: 100%;
+            padding: 14px;
+            background: transparent;
+            border: 2px solid #00ffc8;
+            color: #00ffc8;
+            font-family: 'Fira Code', 'Consolas', monospace;
+            font-size: 1em;
+            font-weight: 700;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .submit-btn:hover {
+            background: #00ffc8;
+            color: #0a0e0a;
+            box-shadow: 0 0 30px rgba(0, 255, 200, 0.3);
+        }
+
+        /* Success state */
+        .success-msg {
+            display: none;
+            text-align: center;
+            padding: 60px 20px;
+        }
+
+        .success-msg h2 {
+            color: #00ffc8;
+            font-size: 1.3em;
+            margin-bottom: 16px;
+            text-shadow: 0 0 20px rgba(0, 255, 200, 0.5);
+        }
+
+        .success-msg p {
+            color: #00ff96;
+            opacity: 0.7;
+            font-size: 0.9em;
+        }
+
+        /* Blink animation */
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .cursor-blink {
+            animation: blink 1s infinite;
+        }
+
+        /* Mobile */
+        @media (max-width: 600px) {
+            .header h1 { font-size: 1.1em; }
+            .container { padding: 20px 15px; }
+            .checkbox-group { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="matrix-bg"></canvas>
+
+<div class="container">
+    <div class="header">
+        <h1>&gt;&gt; PACKETRUNNER: DIGITAL RESISTANCE</h1>
+        <div class="subtitle">&gt;&gt; FEEDBACK TERMINAL v1.0</div>
+    </div>
+
+    <form id="feedback-form" action="https://formsubmit.co/dop4fun@gmail.com" method="POST">
+        <!-- FormSubmit config -->
+        <input type="hidden" name="_subject" value="PacketRunner Demo Feedback">
+        <input type="hidden" name="_captcha" value="false">
+        <input type="hidden" name="_template" value="box">
+        <input type="hidden" name="_next" value="">
+        <!-- Honeypot anti-spam -->
+        <input type="text" name="_honey" style="display:none">
+
+        <!-- Q1: Overall rating -->
+        <div class="question-group">
+            <div class="prompt">&gt;&gt; <span>query_01</span></div>
+            <label>How would you rate the demo overall? <span class="required">*</span></label>
+            <div class="stars">
+                <input type="radio" name="rating" value="5" id="s5" required>
+                <label for="s5">&#9733;</label>
+                <input type="radio" name="rating" value="4" id="s4">
+                <label for="s4">&#9733;</label>
+                <input type="radio" name="rating" value="3" id="s3">
+                <label for="s3">&#9733;</label>
+                <input type="radio" name="rating" value="2" id="s2">
+                <label for="s2">&#9733;</label>
+                <input type="radio" name="rating" value="1" id="s1">
+                <label for="s1">&#9733;</label>
+            </div>
+        </div>
+
+        <hr class="divider">
+
+        <!-- Q2: What ending -->
+        <div class="question-group">
+            <div class="prompt">&gt;&gt; <span>query_02</span></div>
+            <label>Which ending did you get?</label>
+            <div class="radio-group">
+                <label class="radio-option">
+                    <input type="radio" name="ending" value="broadcast">
+                    <span class="dot"></span>
+                    <span>The Broadcast (hero sacrifice)</span>
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="ending" value="whisper">
+                    <span class="dot"></span>
+                    <span>The Whisper (quiet survival)</span>
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="ending" value="corruption">
+                    <span class="dot"></span>
+                    <span>The Corruption (too many compromises)</span>
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="ending" value="didnt_finish">
+                    <span class="dot"></span>
+                    <span>Didn't finish / Game Over</span>
+                </label>
+            </div>
+        </div>
+
+        <hr class="divider">
+
+        <!-- Q3: Difficulty -->
+        <div class="question-group">
+            <div class="prompt">&gt;&gt; <span>query_03</span></div>
+            <label>How was the difficulty?</label>
+            <div class="radio-group">
+                <label class="radio-option">
+                    <input type="radio" name="difficulty" value="too_easy">
+                    <span class="dot"></span>
+                    <span>Too easy</span>
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="difficulty" value="just_right">
+                    <span class="dot"></span>
+                    <span>Just right</span>
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="difficulty" value="too_hard">
+                    <span class="dot"></span>
+                    <span>Too hard</span>
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="difficulty" value="confusing">
+                    <span class="dot"></span>
+                    <span>Not hard, but confusing</span>
+                </label>
+            </div>
+        </div>
+
+        <hr class="divider">
+
+        <!-- Q4: Favorite aspect -->
+        <div class="question-group">
+            <div class="prompt">&gt;&gt; <span>query_04</span></div>
+            <label>What did you enjoy the most? (select all)</label>
+            <div class="checkbox-group">
+                <label class="checkbox-option">
+                    <input type="checkbox" name="enjoyed" value="story">
+                    <span class="box"></span>
+                    <span>Story & writing</span>
+                </label>
+                <label class="checkbox-option">
+                    <input type="checkbox" name="enjoyed" value="atmosphere">
+                    <span class="box"></span>
+                    <span>Atmosphere & visuals</span>
+                </label>
+                <label class="checkbox-option">
+                    <input type="checkbox" name="enjoyed" value="puzzles">
+                    <span class="box"></span>
+                    <span>Puzzles & filters</span>
+                </label>
+                <label class="checkbox-option">
+                    <input type="checkbox" name="enjoyed" value="choices">
+                    <span class="box"></span>
+                    <span>Moral choices</span>
+                </label>
+                <label class="checkbox-option">
+                    <input type="checkbox" name="enjoyed" value="commands">
+                    <span class="box"></span>
+                    <span>Terminal commands</span>
+                </label>
+                <label class="checkbox-option">
+                    <input type="checkbox" name="enjoyed" value="sound">
+                    <span class="box"></span>
+                    <span>Sound design</span>
+                </label>
+            </div>
+        </div>
+
+        <hr class="divider">
+
+        <!-- Q5: What was confusing or frustrating -->
+        <div class="question-group">
+            <div class="prompt">&gt;&gt; <span>query_05</span></div>
+            <label>Anything confusing, frustrating, or broken?</label>
+            <textarea name="issues" rows="3" placeholder=">> type here... bugs, unclear moments, UI issues..."></textarea>
+        </div>
+
+        <hr class="divider">
+
+        <!-- Q6: What would you like to see -->
+        <div class="question-group">
+            <div class="prompt">&gt;&gt; <span>query_06</span></div>
+            <label>What would you like to see in the full game?</label>
+            <textarea name="wishlist" rows="3" placeholder=">> more puzzles, longer story, multiplayer, mod support..."></textarea>
+        </div>
+
+        <hr class="divider">
+
+        <!-- Q7: Would you buy -->
+        <div class="question-group">
+            <div class="prompt">&gt;&gt; <span>query_07</span></div>
+            <label>Would you buy the full game?</label>
+            <div class="radio-group">
+                <label class="radio-option">
+                    <input type="radio" name="would_buy" value="yes_full_price">
+                    <span class="dot"></span>
+                    <span>Yes, at full price</span>
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="would_buy" value="yes_on_sale">
+                    <span class="dot"></span>
+                    <span>Yes, on sale</span>
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="would_buy" value="maybe">
+                    <span class="dot"></span>
+                    <span>Maybe, depends on updates</span>
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="would_buy" value="no">
+                    <span class="dot"></span>
+                    <span>Probably not</span>
+                </label>
+            </div>
+        </div>
+
+        <hr class="divider">
+
+        <!-- Q8: Fair price -->
+        <div class="question-group">
+            <div class="prompt">&gt;&gt; <span>query_08</span></div>
+            <label>What feels like a fair price for the full game?</label>
+            <div class="radio-group">
+                <label class="radio-option">
+                    <input type="radio" name="price" value="free">
+                    <span class="dot"></span>
+                    <span>Free / Free-to-play</span>
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="price" value="1-3">
+                    <span class="dot"></span>
+                    <span>$1 &ndash; $3</span>
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="price" value="4-7">
+                    <span class="dot"></span>
+                    <span>$4 &ndash; $7</span>
+                </label>
+                <label class="radio-option">
+                    <input type="radio" name="price" value="8-12">
+                    <span class="dot"></span>
+                    <span>$8 &ndash; $12</span>
+                </label>
+            </div>
+        </div>
+
+        <hr class="divider">
+
+        <!-- Q9: Localization -->
+        <div class="question-group">
+            <div class="prompt">&gt;&gt; <span>query_09</span></div>
+            <label>Which language would you play in? (select all)</label>
+            <div class="checkbox-group">
+                <label class="checkbox-option">
+                    <input type="checkbox" name="language" value="english">
+                    <span class="box"></span>
+                    <span>English</span>
+                </label>
+                <label class="checkbox-option">
+                    <input type="checkbox" name="language" value="russian">
+                    <span class="box"></span>
+                    <span>Russian</span>
+                </label>
+                <label class="checkbox-option">
+                    <input type="checkbox" name="language" value="chinese">
+                    <span class="box"></span>
+                    <span>Chinese</span>
+                </label>
+                <label class="checkbox-option">
+                    <input type="checkbox" name="language" value="spanish">
+                    <span class="box"></span>
+                    <span>Spanish</span>
+                </label>
+                <label class="checkbox-option">
+                    <input type="checkbox" name="language" value="german">
+                    <span class="box"></span>
+                    <span>German</span>
+                </label>
+                <label class="checkbox-option">
+                    <input type="checkbox" name="language" value="portuguese">
+                    <span class="box"></span>
+                    <span>Portuguese</span>
+                </label>
+                <label class="checkbox-option">
+                    <input type="checkbox" name="language" value="japanese">
+                    <span class="box"></span>
+                    <span>Japanese</span>
+                </label>
+                <label class="checkbox-option">
+                    <input type="checkbox" name="language" value="other_lang">
+                    <span class="box"></span>
+                    <span>Other</span>
+                </label>
+            </div>
+        </div>
+
+        <hr class="divider">
+
+        <!-- Q10: Free text -->
+        <div class="question-group">
+            <div class="prompt">&gt;&gt; <span>query_10</span></div>
+            <label>Any other thoughts?</label>
+            <textarea name="other" rows="3" placeholder=">> anything else you want to tell us..."></textarea>
+        </div>
+
+        <hr class="divider">
+
+        <button type="submit" class="submit-btn">&gt;&gt; TRANSMIT FEEDBACK <span class="cursor-blink">_</span></button>
+    </form>
+
+    <div class="success-msg" id="success">
+        <h2>&gt;&gt; FEEDBACK TRANSMITTED SUCCESSFULLY</h2>
+        <p>&gt;&gt; Thank you for helping shape the full game.</p>
+        <p>&gt;&gt; You can close this tab now.</p>
+    </div>
+</div>
+
+<script>
+// Matrix rain background
+const canvas = document.getElementById('matrix-bg');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+const chars = '01ABCDEF\u30A2\u30A4\u30A6\u30A8\u30AA\u30AB\u30AD\u30AF\u30B1\u30B3';
+const fontSize = 14;
+let columns = Math.floor(canvas.width / fontSize);
+let drops = Array(columns).fill(1);
+
+function drawMatrix() {
+    ctx.fillStyle = 'rgba(10, 14, 10, 0.05)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#00ff64';
+    ctx.font = fontSize + 'px monospace';
+
+    for (let i = 0; i < drops.length; i++) {
+        const char = chars[Math.floor(Math.random() * chars.length)];
+        ctx.fillText(char, i * fontSize, drops[i] * fontSize);
+        if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+            drops[i] = 0;
+        }
+        drops[i]++;
+    }
+}
+
+setInterval(drawMatrix, 50);
+
+window.addEventListener('resize', () => {
+    columns = Math.floor(canvas.width / fontSize);
+    drops = Array(columns).fill(1);
+});
+
+// Set _next URL to show success on same page
+const form = document.getElementById('feedback-form');
+const nextInput = form.querySelector('input[name="_next"]');
+nextInput.value = window.location.href + '?sent=1';
+
+// Check if returning from submission
+if (window.location.search.includes('sent=1')) {
+    form.style.display = 'none';
+    document.getElementById('success').style.display = 'block';
+}
+</script>
+
+</body>
+</html>
